@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SW-BOT – מסכים ראשוניים (משימה 1, סעיף ז)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <header class="bg-indigo-700 text-white shadow">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <a href="#/home" class="text-xl font-bold">SW-BOT</a>
+      <nav id="nav" class="flex flex-wrap gap-2 text-sm"></nav>
+    </div>
+  </header>
+
+  <main id="app" class="max-w-5xl mx-auto p-4"></main>
+
+  <footer class="text-center text-xs text-slate-500 py-6">נתונים מדומים לצורך הדגמה בלבד</footer>
+
+  <script>
+    const SCREENS = [
+      { id: 'home', label: 'דף הבית', scen: 'משותף לשני התרחישים', render: renderHome },
+      { id: 'chat', label: 'צ׳אט', scen: 'משותף לשני התרחישים', render: renderChat },
+      { id: 'courses', label: 'חיפוש קורסים', scen: 'תרחיש 1 · שלב 4', render: renderCourses },
+      { id: 'schedule', label: 'מערכת שעות', scen: 'תרחיש 1 · שלבים 1–10', render: renderSchedule },
+      { id: 'average', label: 'ממוצע', scen: 'תרחיש 2', render: renderAverage },
+    ];
+
+    const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי'];
+    const MAX_POINTS = 20;
+    const PASS_GRADE = 56;
+    const fmt = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+    // day: אינדקס היום, start/end: דקות מתחילת היום
+    const COURSES = [
+      { id: 'c1', name: 'מבוא לתכנות', points: 4, year: 1, semester: 1, prereq: null, groups: [
+        { id: 'c1-a', lecturer: 'ד״ר רונית כהן', day: 0, start: 510, end: 630 },
+        { id: 'c1-b', lecturer: 'מר יוסי לוי', day: 2, start: 750, end: 870 },
+      ]},
+      { id: 'c2', name: 'מתמטיקה דיסקרטית', points: 3, year: 1, semester: 1, prereq: null, groups: [
+        { id: 'c2-a', lecturer: 'פרופ׳ אילנה ברק', day: 1, start: 600, end: 720 },
+        { id: 'c2-b', lecturer: 'ד״ר עמית שחר', day: 3, start: 510, end: 630 },
+      ]},
+      { id: 'c3', name: 'מבני נתונים', points: 4, year: 1, semester: 2, prereq: 'c1', groups: [
+        { id: 'c3-a', lecturer: 'ד״ר רונית כהן', day: 1, start: 510, end: 630 },
+        { id: 'c3-b', lecturer: 'מר דני אברמוביץ', day: 4, start: 780, end: 900 },
+      ]},
+      { id: 'c4', name: 'אלגברה לינארית', points: 3, year: 1, semester: 2, prereq: 'c2', groups: [
+        { id: 'c4-a', lecturer: 'פרופ׳ אילנה ברק', day: 0, start: 750, end: 870 },
+        { id: 'c4-b', lecturer: 'ד״ר עמית שחר', day: 2, start: 600, end: 720 },
+      ]},
+      { id: 'c5', name: 'אלגוריתמים', points: 4, year: 2, semester: 1, prereq: 'c3', groups: [
+        { id: 'c5-a', lecturer: 'פרופ׳ גיל מנור', day: 0, start: 600, end: 720 },
+        { id: 'c5-b', lecturer: 'ד״ר יעל רוזן', day: 3, start: 750, end: 870 },
+      ]},
+      { id: 'c6', name: 'מערכות הפעלה', points: 3, year: 2, semester: 1, prereq: 'c3', groups: [
+        { id: 'c6-a', lecturer: 'מר דני אברמוביץ', day: 2, start: 510, end: 630 },
+        { id: 'c6-b', lecturer: 'ד״ר יעל רוזן', day: 4, start: 600, end: 720 },
+      ]},
+      { id: 'c7', name: 'הנדסת תוכנה', points: 3, year: 2, semester: 2, prereq: 'c3', groups: [
+        { id: 'c7-a', lecturer: 'גב׳ מיכל ברוך', day: 1, start: 750, end: 870 },
+      ]},
+      { id: 'c8', name: 'ממשק אדם-מחשב', points: 2, year: 2, semester: 2, prereq: null, groups: [
+        { id: 'c8-a', lecturer: 'גב׳ מיכל ברוך', day: 3, start: 600, end: 720 },
+      ]},
+    ];
+
+    const state = {
+      grades: { c1: 85, c2: 72, c3: 64 },
+      picks: {},
+      year: 2,
+      semester: 1,
+      query: '',
+      avgPicks: { c1: true, c2: true, c3: true },
+      avgResult: null,
+      chat: [{ from: 'bot', text: 'שלום נטע! אני SW-BOT, העוזר האקדמי שלך. במה אוכל לעזור?' }],
+      draft: { name: '', points: '4', lecturer: '', day: 0, start: '08:30', end: '10:30' },
+      formError: '',
+    };
+
+    const byId = id => COURSES.find(c => c.id === id);
+    const passed = id => (state.grades[id] || 0) >= PASS_GRADE;
+
+    function validatePicks() {
+      const items = Object.entries(state.picks)
+        .map(([cid, gid]) => {
+          const c = byId(cid);
+          return { c, g: c.groups.find(x => x.id === gid) };
+        })
+        .filter(x => !passed(x.c.id));
+      const points = items.reduce((s, x) => s + x.c.points, 0);
+      const conflicts = [];
+      for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+          const a = items[i].g, b = items[j].g;
+          if (a.day === b.day && a.start < b.end && b.start < a.end) {
+            conflicts.push(`${items[i].c.name} מתנגש עם ${items[j].c.name}`);
+          }
+        }
+      }
+      return { items, points, conflicts, overLimit: points > MAX_POINTS };
+    }
+
+    function stat(label, value) {
+      return `<div class="bg-white rounded-xl shadow p-4 text-center">
+        <div class="text-3xl font-bold text-indigo-700">${value}</div>
+        <div class="text-sm text-slate-500">${label}</div>
+      </div>`;
+    }
+
+    function actionCard(href, title, desc) {
+      return `<a href="${href}" class="bg-white rounded-xl shadow p-4 hover:shadow-lg transition">
+        <h3 class="font-semibold text-indigo-700">${title}</h3>
+        <p class="text-sm text-slate-500">${desc}</p>
+      </a>`;
+    }
+
+    // ---------- מסך 1: דף הבית ----------
+    function renderHome() {
+      const passedPts = COURSES.filter(c => passed(c.id)).reduce((s, c) => s + c.points, 0);
+      return `
+        <section class="mb-6">
+          <h1 class="text-2xl font-bold">שלום, נטע</h1>
+          <p class="text-slate-600">ברוכה הבאה ל-SW-BOT, העוזר האקדמי שלך.</p>
+        </section>
+        <section class="grid grid-cols-3 gap-4 mb-6">
+          ${stat('נ״ז שעברת', passedPts)}
+          ${stat('קורסים שנלמדו', Object.keys(state.grades).length)}
+          ${stat('מכסת נ״ז לסמסטר', MAX_POINTS)}
+        </section>
+        <section class="grid md:grid-cols-3 gap-4 mb-6">
+          ${actionCard('#/chat', 'שאלו את SW-BOT', 'שאלה בשפה טבעית על הלימודים')}
+          ${actionCard('#/schedule', 'בניית מערכת שעות', 'בחירת קורסים וקבוצות לימוד')}
+          ${actionCard('#/average', 'חישוב ממוצע', 'ממוצע משוקלל לפי נקודות זכות')}
+        </section>
+        <section class="bg-white rounded-xl shadow p-4">
+          <h2 class="font-semibold mb-3">התראות אחרונות</h2>
+          <ul class="space-y-2 text-sm">
+            <li class="p-3 bg-amber-50 rounded-lg">מועד הרישום לסמסטר ב׳ נפתח ב-15.12 בשעה 09:00</li>
+            <li class="p-3 bg-slate-50 rounded-lg">שונתה קבוצת הלימוד של ״מבני נתונים״ ליום רביעי</li>
+            <li class="p-3 bg-slate-50 rounded-lg">נוסף מועד בחינה ל״מתמטיקה דיסקרטית״</li>
+          </ul>
+        </section>`;
+    }
+
+    // ---------- מסך 2: צ'אט ----------
+    function botReply(text) {
+      if (text.includes('מערכת')) return 'אפשר לבנות מערכת שעות במסך ״מערכת שעות״: בחרו שנה וסמסטר, סמנו קורסים שעברתם ובחרו קבוצות לימוד.';
+      if (text.includes('הוס')) return 'אפשר להוסיף קורס חדש בטופס ״הוספת קורס חדש לסמסטר״ שבמסך ״מערכת שעות״, עם שם, נקודות זכות, מרצה ושעות.';
+      if (text.includes('ממוצע')) return 'במסך ״ממוצע״ תוכלו לחשב את הממוצע המשוקלל לפי נקודות הזכות של הקורסים.';
+      if (text.includes('קורס')) return 'אפשר לחפש קורסים, מרצים ודרישות קדם במסך ״חיפוש קורסים״.';
+      return 'לא בטוח שהבנתי. נסו לשאול על מערכת שעות, ממוצע או קורסים.';
+    }
+
+    function askBot(text) {
+      state.chat.push({ from: 'me', text });
+      state.chat.push({ from: 'bot', text: botReply(text) });
+      render();
+    }
+
+    function sendChat(e) {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (text) askBot(text);
+    }
+
+    function renderChat() {
+      const msgs = state.chat.map(m => `
+        <div class="flex ${m.from === 'me' ? 'justify-start' : 'justify-end'}">
+          <div class="max-w-[75%] rounded-2xl px-4 py-2 ${m.from === 'me' ? 'bg-indigo-600 text-white' : 'bg-white shadow'}">${m.text}</div>
+        </div>`).join('');
+      const chips = ['איך בונים מערכת שעות?', 'איך מחשבים ממוצע?', 'אילו קורסים זמינים?']
+        .map(q => `<button onclick="askBot('${q}')" class="px-3 py-1 rounded-full bg-white border text-sm hover:bg-indigo-50">${q}</button>`)
+        .join('');
+      return `
+        <h1 class="text-2xl font-bold mb-4">צ׳אט עם SW-BOT</h1>
+        <div class="bg-slate-50 rounded-xl p-4 space-y-3 min-h-80 mb-4">${msgs}</div>
+        <div class="flex flex-wrap gap-2 mb-3">${chips}</div>
+        <form onsubmit="sendChat(event)" class="flex gap-2">
+          <input id="chatInput" class="flex-1 rounded-full border px-4 py-2" placeholder="שאלו את SW-BOT...">
+          <button class="bg-indigo-600 text-white rounded-full px-5 py-2">שלח</button>
+        </form>`;
+    }
+
+    // ---------- מסך 3: חיפוש קורסים ----------
+    function courseStatus(c) {
+      if (passed(c.id)) return `<span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-xs">עברת – ${state.grades[c.id]}</span>`;
+      return `<span class="px-2 py-1 rounded bg-sky-100 text-sky-800 text-xs">זמין לרישום</span>`;
+    }
+
+    function courseCards() {
+      const q = state.query.trim();
+      const list = COURSES.filter(c => c.name.includes(q) || c.groups.some(g => g.lecturer.includes(q)));
+      return list.map(c => {
+        const lecturers = [...new Set(c.groups.map(g => g.lecturer))].join(', ');
+        return `<div class="bg-white rounded-xl shadow p-4">
+          <div class="flex justify-between items-start mb-2">
+            <h3 class="font-semibold">${c.name}</h3>
+            ${courseStatus(c)}
+          </div>
+          <p class="text-sm text-slate-600">${c.points} נ״ז · שנה ${c.year} · סמסטר ${c.semester === 1 ? 'א׳' : 'ב׳'}</p>
+          <p class="text-sm text-slate-600">מרצים: ${lecturers}</p>
+        </div>`;
+      }).join('') || '<p class="text-slate-500">לא נמצאו קורסים.</p>';
+    }
+
+    function setQuery(v) {
+      state.query = v;
+      document.getElementById('courseList').innerHTML = courseCards();
+    }
+
+    function renderCourses() {
+      return `
+        <h1 class="text-2xl font-bold mb-4">חיפוש קורסים</h1>
+        <input value="${state.query}" oninput="setQuery(this.value)" placeholder="חפשו קורס או מרצה..." class="w-full border rounded-lg px-4 py-2 mb-4 bg-white">
+        <div id="courseList" class="grid md:grid-cols-2 gap-4">${courseCards()}</div>`;
+    }
+
+    // ---------- מסך 4: בניית מערכת שעות (תרחיש 1) ----------
+    function togglePick(cid) {
+      if (state.picks[cid]) delete state.picks[cid];
+      else state.picks[cid] = byId(cid).groups[0].id;
+      render();
+    }
+
+    function pickGroup(cid, gid) {
+      state.picks[cid] = gid;
+      render();
+    }
+
+    function setTerm(key, value) {
+      state[key] = Number(value);
+      render();
+    }
+
+    function setGrade(cid, value) {
+      if (value === '') delete state.grades[cid];
+      else state.grades[cid] = Number(value);
+      Object.keys(state.picks).forEach(id => { if (passed(id)) delete state.picks[id]; });
+      render();
+    }
+
+    function setDraft(key, value) {
+      state.draft[key] = value;
+    }
+
+    function setFormError(msg) {
+      state.formError = msg;
+      render();
+    }
+
+    const toMin = s => {
+      const [h, m] = String(s).split(':').map(Number);
+      return h * 60 + m;
+    };
+
+    function addCourse(e) {
+      e.preventDefault();
+      const d = state.draft;
+      const name = d.name.replace(/[<>"']/g, '').trim();
+      const lecturer = d.lecturer.replace(/[<>"']/g, '').trim() || 'לא צוין';
+      const points = Number(d.points);
+      const day = Number(d.day);
+      const start = toMin(d.start);
+      const end = toMin(d.end);
+      if (!name) return setFormError('יש להזין שם קורס');
+      if (!Number.isInteger(points) || points < 1 || points > 10) return setFormError('מספר הנ״ז חייב להיות בין 1 ל-10');
+      if (isNaN(start) || isNaN(end) || start >= end) return setFormError('שעת הסיום חייבת להיות אחרי שעת ההתחלה');
+
+      const id = 'x' + Date.now();
+      COURSES.push({
+        id, name, points, year: state.year, semester: state.semester, prereq: null,
+        groups: [{ id: id + '-a', lecturer, day, start, end }],
+      });
+      state.picks[id] = id + '-a';
+      state.draft = { ...state.draft, name: '', lecturer: '' };
+      state.formError = '';
+      render();
+    }
+
+    function renderAddCourse() {
+      const d = state.draft;
+      const esc = s => String(s).replace(/"/g, '&quot;');
+      const dayOpts = DAYS.map((n, i) => `<option value="${i}" ${Number(d.day) === i ? 'selected' : ''}>${n}</option>`).join('');
+      return `<form onsubmit="addCourse(event)" class="bg-white rounded-xl shadow p-4 mb-4">
+        <h2 class="font-semibold mb-3">הוספת קורס חדש לסמסטר</h2>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+          <input value="${esc(d.name)}" oninput="setDraft('name', this.value)" placeholder="שם הקורס" class="border rounded px-3 py-2 col-span-2">
+          <input type="number" min="1" max="10" value="${esc(d.points)}" oninput="setDraft('points', this.value)" placeholder="נ״ז" class="border rounded px-3 py-2">
+          <input value="${esc(d.lecturer)}" oninput="setDraft('lecturer', this.value)" placeholder="מרצה" class="border rounded px-3 py-2">
+          <select onchange="setDraft('day', this.value)" class="border rounded px-3 py-2 bg-white">${dayOpts}</select>
+          <input type="time" value="${esc(d.start)}" oninput="setDraft('start', this.value)" class="border rounded px-3 py-2">
+          <input type="time" value="${esc(d.end)}" oninput="setDraft('end', this.value)" class="border rounded px-3 py-2">
+          <button class="bg-indigo-600 text-white rounded px-3 py-2 hover:bg-indigo-700">הוסף קורס</button>
+        </div>
+        ${state.formError ? `<p class="text-rose-700 text-sm mt-2">${state.formError}</p>` : ''}
+      </form>`;
+    }
+
+    function renderSchedule() {
+      const v = validatePicks();
+      const available = COURSES.filter(c => c.year === state.year && c.semester === state.semester && !passed(c.id));
+      const steps = ['בחירת שנה וסמסטר', 'סימון קורסים שנלמדו וציונים', 'הצגת קורסים ובחירתם', 'בחירת קבוצות', 'בדיקת חפיפות ומכסה, ועדכון המערכת'];
+      const stepBar = steps.map((s, i) => `<li class="flex-1 text-center text-xs p-2 rounded bg-white shadow">${i + 1}. ${s}</li>`).join('');
+
+      const yearOpts = [1, 2, 3].map(y => `<option value="${y}" ${state.year === y ? 'selected' : ''}>שנה ${y}</option>`).join('');
+      const semOpts = [1, 2].map(s => `<option value="${s}" ${state.semester === s ? 'selected' : ''}>סמסטר ${s === 1 ? 'א׳' : 'ב׳'}</option>`).join('');
+
+      const grades = Object.keys(state.grades).map(cid => `
+        <label class="flex justify-between items-center py-1 text-sm">
+          <span>${byId(cid).name}</span>
+          <input type="number" min="0" max="100" value="${state.grades[cid]}" onchange="setGrade('${cid}', this.value)" class="w-20 border rounded px-2 py-1">
+        </label>`).join('');
+
+      const cards = available.map(c => {
+        const picked = state.picks[c.id];
+        const groupBtns = c.groups.map(g => `
+          <button onclick="pickGroup('${c.id}', '${g.id}')" class="w-full text-right px-3 py-2 rounded border text-sm ${picked === g.id ? 'bg-indigo-600 text-white' : 'bg-white hover:bg-indigo-50'}">
+            ${DAYS[g.day]} ${fmt(g.start)}–${fmt(g.end)} · ${g.lecturer}
+          </button>`).join('');
+        return `<div class="bg-white rounded-xl shadow p-4">
+          <div class="flex justify-between items-center">
+            <h3 class="font-semibold">${c.name}</h3>
+            <span class="text-sm text-slate-500">${c.points} נ״ז</span>
+          </div>
+          <button onclick="togglePick('${c.id}')" class="mt-2 px-3 py-1 rounded text-sm ${picked ? 'bg-rose-100 text-rose-800' : 'bg-indigo-100 text-indigo-800'}">
+            ${picked ? 'הסר מהבחירה' : 'בחר קורס'}
+          </button>
+          ${picked ? `<div class="mt-3 grid gap-2">${groupBtns}</div>` : ''}
+        </div>`;
+      }).join('') || '<p class="text-slate-500">אין קורסים זמינים לסמסטר זה.</p>';
+
+      const messages = [
+        `סה״כ נ״ז: <b>${v.points}</b> מתוך ${MAX_POINTS}`,
+        `שעות שבועיות: <b>${v.items.reduce((s, x) => s + (x.g.end - x.g.start), 0) / 60}</b>`,
+        ...v.conflicts.map(m => `⚠ ${m}`),
+        v.overLimit ? '⚠ חרגתם ממכסת הנ״ז' : '',
+      ].filter(Boolean).map(m => `<p class="text-sm">${m}</p>`).join('');
+
+      const HOUR_PX = 48;
+      const gridStart = Math.floor(Math.min(480, ...v.items.map(x => x.g.start)) / 60) * 60;
+      const gridEnd = Math.ceil(Math.max(1140, ...v.items.map(x => x.g.end)) / 60) * 60;
+      const hours = [];
+      for (let t = gridStart; t < gridEnd; t += 60) hours.push(t);
+      const gridH = hours.length * HOUR_PX;
+      const emptyLines = hours.map(() => `<div class="border-t border-slate-200" style="height:${HOUR_PX}px"></div>`).join('');
+      const timeCol = `<div class="relative" style="height:${gridH}px">${hours.map(t => `<div class="text-xs text-slate-500 text-center" style="height:${HOUR_PX}px">${fmt(t)}</div>`).join('')}</div>`;
+      const headers = `<div></div>` + DAYS.map(d => `<div class="text-center font-semibold text-sm py-1 border-b">${d}</div>`).join('');
+      const dayCols = DAYS.map((_, di) => {
+        const blocks = v.items.filter(x => x.g.day === di).map(x => {
+          const clash = v.items.some(o => o !== x && o.g.day === di && o.g.start < x.g.end && x.g.start < o.g.end);
+          return `<div class="absolute left-1 right-1 rounded p-1 text-xs overflow-hidden ${clash ? 'bg-rose-200 border border-rose-500' : 'bg-indigo-100 border border-indigo-400'}" style="top:${(x.g.start - gridStart) / 60 * HOUR_PX}px;height:${(x.g.end - x.g.start) / 60 * HOUR_PX - 2}px">
+            <div class="font-semibold">${x.c.name}</div>
+            <div>${fmt(x.g.start)}–${fmt(x.g.end)}</div>
+            <div>${x.g.lecturer}</div>
+          </div>`;
+        }).join('');
+        return `<div class="relative" style="height:${gridH}px">${emptyLines}${blocks}</div>`;
+      }).join('');
+      const timetable = `<div class="overflow-x-auto"><div class="min-w-[560px] bg-white rounded-xl shadow p-3">
+        <div class="grid" style="grid-template-columns: 60px repeat(5, minmax(0, 1fr))">${headers}${timeCol}${dayCols}</div>
+      </div></div>`;
+
+      return `
+        <h1 class="text-2xl font-bold mb-4">בניית מערכת שעות</h1>
+        <ol class="flex flex-wrap gap-2 mb-4">${stepBar}</ol>
+        <div class="flex flex-wrap gap-3 mb-4 items-center">
+          <select onchange="setTerm('year', this.value)" class="border rounded px-3 py-1 bg-white">${yearOpts}</select>
+          <select onchange="setTerm('semester', this.value)" class="border rounded px-3 py-1 bg-white">${semOpts}</select>
+        </div>
+        <details class="bg-white rounded-xl shadow p-4 mb-4">
+          <summary class="font-semibold cursor-pointer">קורסים שנלמדו וציונים</summary>
+          <div class="mt-3">${grades}</div>
+        </details>
+        ${renderAddCourse()}
+        <div class="grid md:grid-cols-2 gap-4 mb-4">${cards}</div>
+        <div class="bg-slate-50 rounded-xl p-4 mb-4 space-y-1">${messages}</div>
+        <h2 class="font-semibold mb-2">מערכת השעות השבועית</h2>
+        ${timetable}`;
+    }
+
+    // ---------- מסך 5: חישוב ממוצע (תרחיש 2) ----------
+    function toggleAvg(cid) {
+      state.avgPicks[cid] = !state.avgPicks[cid];
+      state.avgResult = null;
+      render();
+    }
+
+    function calcAverage() {
+      const sel = COURSES.filter(c => state.avgPicks[c.id]);
+      const missing = sel.filter(c => state.grades[c.id] === undefined);
+      if (!sel.length) {
+        state.avgResult = { error: 'בחרו לפחות קורס אחד' };
+      } else if (missing.length) {
+        state.avgResult = { error: `חסר ציון ל: ${missing.map(c => c.name).join(', ')}` };
+      } else {
+        const points = sel.reduce((s, c) => s + c.points, 0);
+        const weighted = sel.reduce((s, c) => s + c.points * state.grades[c.id], 0);
+        state.avgResult = { avg: weighted / points, points, rows: sel };
+      }
+      render();
+    }
+
+    function renderAverage() {
+      const rows = COURSES.map(c => {
+        const on = !!state.avgPicks[c.id];
+        const grade = state.grades[c.id] ?? '';
+        return `<tr class="border-t">
+          <td class="p-2"><input type="checkbox" ${on ? 'checked' : ''} onchange="toggleAvg('${c.id}')"></td>
+          <td class="p-2">${c.name}</td>
+          <td class="p-2">${c.points}</td>
+          <td class="p-2"><input type="number" min="0" max="100" value="${grade}" ${on ? '' : 'disabled'} onchange="setGrade('${c.id}', this.value)" placeholder="הזינו ציון" class="w-24 border rounded px-2 py-1 disabled:bg-slate-100"></td>
+        </tr>`;
+      }).join('');
+
+      let result = '';
+      if (state.avgResult) {
+        if (state.avgResult.error) {
+          result = `<div class="mt-4 p-4 bg-rose-50 rounded-lg text-rose-800">${state.avgResult.error}</div>`;
+        } else {
+          const detail = state.avgResult.rows.map(c => `<tr class="border-t">
+            <td class="p-2">${c.name}</td><td class="p-2">${c.points}</td>
+            <td class="p-2">${state.grades[c.id]}</td><td class="p-2">${c.points * state.grades[c.id]}</td>
+          </tr>`).join('');
+          result = `<div class="mt-4 p-4 bg-emerald-50 rounded-lg">
+            <p>הממוצע המשוקלל: <b class="text-xl">${state.avgResult.avg.toFixed(2)}</b> (על בסיס ${state.avgResult.points} נ״ז)</p>
+            <table class="w-full text-sm mt-3">
+              <thead class="text-slate-500 text-right"><tr><th class="p-2">קורס</th><th class="p-2">נ״ז</th><th class="p-2">ציון</th><th class="p-2">נ״ז × ציון</th></tr></thead>
+              <tbody>${detail}</tbody>
+            </table>
+          </div>`;
+        }
+      }
+
+      return `
+        <h1 class="text-2xl font-bold mb-4">חישוב ממוצע משוקלל</h1>
+        <p class="text-sm text-slate-600 mb-3">בחרו את הקורסים, הזינו ציון לכל קורס שנבחר ולחצו על ״חשב ממוצע״.</p>
+        <div class="bg-white rounded-xl shadow p-4">
+          <table class="w-full text-sm">
+            <thead class="text-slate-500 text-right">
+              <tr><th class="p-2"></th><th class="p-2">קורס</th><th class="p-2">נ״ז</th><th class="p-2">ציון</th></tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <button onclick="calcAverage()" class="mt-4 bg-indigo-600 text-white rounded-lg px-5 py-2 hover:bg-indigo-700">חשב ממוצע</button>
+          ${result}
+        </div>`;
+    }
+
+    // ---------- ניווט ----------
+    function currentScreen() {
+      const id = location.hash.replace('#/', '') || 'home';
+      return SCREENS.find(s => s.id === id) || SCREENS[0];
+    }
+
+    function render() {
+      const s = currentScreen();
+      document.getElementById('nav').innerHTML = SCREENS.map(x => `
+        <a href="#/${x.id}" class="px-3 py-1 rounded-full ${x.id === s.id ? 'bg-white text-indigo-700 font-semibold' : 'hover:bg-indigo-500'}">${x.label}</a>`).join('');
+      document.getElementById('app').innerHTML = `
+        <p class="inline-block mb-4 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold">${s.scen}</p>
+        ${s.render()}`;
+    }
+
+    window.addEventListener('hashchange', render);
+    render();
+  </script>
+</body>
+</html>
