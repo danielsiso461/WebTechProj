@@ -21,14 +21,22 @@ The interface supports Hebrew and Arabic with right-to-left layouts and English 
 
 For frontend development, keep the backend running with `npm start` and run `npm run dev` in a second terminal. Vite serves the React app on `http://127.0.0.1:5173/` and proxies API requests to the backend.
 
-### Demonstration accounts
+### Storage modes
 
-| Role | Username | Password |
-| --- | --- | --- |
-| Administrator | `admin` | `SWBotAdmin123!` |
-| Student | `student` | `Student123!` |
+Without a database configuration, the server returns an explicit demo mode. Use fictitious student data in the shared login and registration forms. The demo administrator is reserved. A failed session check shows a retry screen rather than switching to demo mode.
 
-Both roles use the same sign-in form. To try student registration, create a distinct username with fictitious details and sign in without reloading. The administrator username is reserved.
+For persistent local use, run MongoDB on loopback with access restricted to the developer machine. In PowerShell use the following commands in the application folder after installing dependencies and building.
+
+~~~powershell
+$env:SWBOT_MONGODB = '1'
+npm start
+~~~
+
+The default local database is swbot on 127.0.0.1 port 27017. MONGODB_URI can override the connection at server startup. SWBOT_MONGODB_DATABASE selects the database. Keep settings outside Git. Use synthetic accounts until deployment, access controls, privacy and retention have been reviewed. The operator can run **node backend/provision-admin.mjs registered_username** against a local database only, then sign in again. Remote deployment requires separate administration.
+
+With MongoDB enabled the server persists student profiles, academic progress and preferences, grades, schedule selections, chat and topic feedback. Administrator changes to announcements, FAQ and forms use versioned writes. The server also stores feedback and aggregate usage. Login uses an HTTP-only cookie. Wait for the save indicator before closing. A conflict requires reloading the current version and reconciling edits. Demo data is not migrated.
+
+Use **node scripts/mongo-smoke.mjs** with mongod on PATH, or supply an absolute mongod executable path as the final argument. The script uses a temporary database in .local on a separate loopback port. It checks two synthetic accounts, revision conflicts, isolation, feedback, administrator permissions and recovery after an application server restart.
 
 ## Student features
 
@@ -49,7 +57,7 @@ Both roles use the same sign-in form. To try student registration, create a dist
 | Analytics | Explore eight SVG charts covering activity over time, topics, ratings, reactions, reply sources, department activity, catalog coverage, and topics needing attention. Open exact values or download a populated chart as PNG. |
 | Reports | Export eight UTF-8 CSV reports for activity, feedback, ratings, topics, department activity, announcements, FAQs, and catalog coverage. Print or save a graphical usage report as PDF. |
 
-Analytics uses anonymous question counts and submitted feedback from this browser. Date and department filters apply to historical aggregates. Topic and response-source combinations apply to completed questions recorded with both fields. Feedback type filters ratings and reactions. The current catalog coverage is independent of the reporting period.
+Analytics uses question counts and submitted feedback from the active storage mode. Date and department filters apply to historical aggregates. Topic and response-source combinations apply to completed questions recorded with both fields. Feedback type filters ratings and reactions. The current catalog coverage is independent of the reporting period.
 
 ## Configure Gemini (optional)
 
@@ -85,7 +93,7 @@ node --use-env-proxy --use-system-ca scripts/fetch-academic-courses.mjs informat
 
 ## Technology and architecture
 
-The frontend uses React functional JSX components, CSS, and Tailwind CSS. Vite builds the frontend bundle; the Node.js server serves the built assets and handles Gemini and official catalog refresh requests. Business services remain plain JavaScript and keep the existing browser-storage and API contracts. LocalStorage holds public management records, anonymous activity, and language preference. Account and academic session state stays in memory.
+The frontend uses React functional JSX components, CSS, and Tailwind CSS. Vite builds the frontend bundle; the Node.js server serves the built assets and handles Gemini and official catalog refresh requests. Business services remain plain JavaScript. OfflineCache subscribes to the existing event bus and passes state to React consumers via context. SessionGate checks server state before mounting App.
 
 The approved feature-based architecture keeps views and rules in the feature that owns them. Shared modules handle events, controls, localization, data access, and session state. Feature-to-feature actions use existing interfaces, such as the Grades and Schedule actions on recommendation cards.
 
@@ -131,25 +139,24 @@ npm run build
 
 The automated suite covers localization, authentication, separate grade and timetable state, recommendations and context, catalog import and refresh, AI fallback, management records, feedback, and exports. The build compiles the Tailwind stylesheet and bundles the React app. Rebuild after changing JSX Tailwind classes or `styles/tailwind.css`.
 
-For a real provider check with your local setup, run `npm run test:gemini`. It reports the configured model, any HTTP status, and a sanitized result. Automated tests use controlled responses. The submission environment had no Gemini key and could not reach the live Braude source.
+For a real provider check with your local setup, run `npm run test:gemini`. It reports the configured model, any HTTP status, and a sanitized result. Automated tests use controlled responses. The current suite does not make live Gemini calls. A separate single-course explanation succeeded on an earlier local server and does not validate the newer year-aware API.
 
 ## Known limitations
 
-- Authentication is for academic demonstration. The frontend contains public demonstration credentials. Shared deployment would require server-side authentication and authorization.
-- Reloading clears temporary student accounts, grades, timetable selections, progress, and transcripts. Feedback, admin-managed content, and analytics are specific to the current browser profile and origin.
+- Demo accounts are temporary. Only the MongoDB mode persists student work across sessions. No hosting or public deployment is implied.
 - The yearbook cache may lag current enrollment. Coverage, prerequisites, descriptions, instructor assignments, and availability can be incomplete. Demonstration and manual timetable groups carry their own labels. The weighted average is an estimate and institutional rules for repeats or exemptions may differ.
 ## Curriculum grounding and planning
 
 The local index groups official curriculum cache records by course, program and academic year. Both AI endpoints require an explicit academicYear such as 2026-2027. Student Profile supplies the year. Admin chat has a year selector when multiple editions exist. A blank selection works only with a single verified edition. Missing or duplicate matches stop lookup. Refresh builds the replacement index before swapping snapshots.
 
-Gemini can interpret a consented question and explain selected records. Deterministic local logic checks the recommended semester and explicit progress. Failure scenarios defer direct and downstream prerequisites and identify retakes separately. No current offering feed is connected. A candidate list is provisional, including where prior progress or requirements are unknown. The planner tries to fit 16–24 credits from the recommended semester within the requested budget, including scheduled credits when known. It can fall short. It does not establish registration eligibility. Historical observations and simulated meetings cannot confirm availability.
+Gemini interprets questions and explains selected records after opt-in. The deterministic planner starts with the recommended semester, defers downstream failures, considers timed retakes and respects an explicit cap. In React chat select a teaching term. A study semester number does not imply a term. Only published meeting rows with matching year, code, title, day and positive duration count. Manual or demo groups cannot establish a verified load. Results report the 16–24 target, shortfall, overage or missing evidence. This target is a project setting, not a college regulation. A provisional load is not proof of eligibility, available seats, or a conflict-free combination.
 
-### Public timetable
+### Public timetable coverage
 
-Run **node --use-system-ca --use-env-proxy scripts/timetable.mjs 11006** from the project directory to inspect matched programs. Append **--apply** to update that course in the cache while the app is stopped. Restart the server and rebuild the client after changes. This separate importer submits public search and detail forms at [Braude](https://info.braude.ac.il/yedion/fireflyweb.aspx?prgname=Enter_Search). It keeps transient public session state in memory and records the first matching section, retrieval time, course identity, source year, exact population, relationship wording, subject and alternative. It supports the reviewed 2026-2027 year mapping only. A missing or unreadable table is unknown. Names resolve only when unique within the same cached program and year.
+**node --use-system-ca --use-env-proxy scripts/timetable.mjs all** checks the public search for every catalog code. Replace all with a code for a single course. Add **--apply** only when updating the cache with the application stopped. Rebuild and restart afterwards. Yearbook refresh is separate. Validate the next source year before expanding the current 2026–2027 mapping.
 
-The included observation covers course 11006 across three matching majors on one section. Parallel registration and passing are distinct. Unresolved alternatives remain visible. The chat leaves full eligibility unknown for section evidence. The yearbook importer retains observations only when the course name and nonempty requirements text remain unchanged. Refreshing the yearbook does not re-query the timetable. Check uncertain cases with the [department office](https://w3.braude.ac.il/department/software/staff/) at 04-9901827 or maayany@braude.ac.il.
+The December 28, 2026 cache has 128 unique course codes. 58 have 193 timed section observations in term A. The UI maps only recognized activity types. No confirmed B or summer meeting times in this snapshot means unknown, not canceled. Requirements evidence covers 51 codes across 85 program records. Evidence is section-specific. A missing table or ambiguous alternative stays unknown. Historical observations and demo groups do not prove availability. This is a scoped catalog lookup, not full-site coverage or vector search. Check exceptions with the [department office](https://w3.braude.ac.il/department/software/staff/).
 
-### Verification limits
+### Course architecture and review
 
-Run **node --test** for the local suite and **npm run build** for production JSX and CSS. Vite uses the native configuration loader and skips environment files. The local tests use mocks for Gemini. They do not establish live provider behavior, full React interaction parity or full source coverage. This is a scoped cache lookup without vector search. Demo FAQs and forms are not verified college guidance.
+The React interface retains eleven functional areas. Shared API, cache and translation contexts separate rendering from data access. Some domain services still use SWBOT directly. The React route suite checks 20 role and screen combinations in Hebrew, Arabic and English. Static rendering does not exercise all browser interactions. The feedback screen has a temporary SUS calculator for ten integer ratings, separate from saved chatbot feedback. It does not store survey answers.

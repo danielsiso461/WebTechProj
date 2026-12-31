@@ -69,21 +69,32 @@ try {
   await bob('login', second);
   const data = {
     academics: { progress: { '11004': 'failed' }, preferences: { curriculumYear: '2026-2027', credits: 20, interest: '' } },
-    gradeCourses: {}, scheduleCourses: {}, chat: [], topicFeedback: { through: 0, ratings: [] },
+    gradeCourses: { '11004': { grade: 85 } },
+    scheduleCourses: { '11006': {
+      groupIds: ['-N11006,-N1,-N1,-N271200112,-N'], manualMeetings: [],
+      curriculumScope: { department: 'softwareEngineering', academicYear: '2026-2027' },
+    } },
+    chat: [{ role: 'user', text: 'Test question' }],
+    topicFeedback: { through: 0, ratings: [] },
   };
   const write = { username: first.username, data, revision: 0 };
   await alice('data', write);
   await alice('data', write, 409);
   await bob('data', write, 403);
+  await alice('storage/feedback', {
+    kind: 'topic', topic: 'general', comment: 'test', rating: 4, reaction: null, responseModes: ['local'],
+  }, 201);
+  await alice('storage/feedback', undefined, 403);
   await bob('storage/shared', { kind: 'announcements', items: [], version: 0 }, 403);
   await restart();
-  assert.equal((await alice('session')).data.academics.progress['11004'], 'failed');
+  assert.deepEqual((await alice('session')).data, data);
   assert.deepEqual((await bob('session')).data, {});
   await alice('logout', { username: first.username });
   assert.equal((await alice('session')).user, null);
   assert.equal((await alice('login', first)).revision, 1);
   await storage.db.collection('accounts').updateOne({ _id: second.username }, { $set: { role: 'admin' } });
   await bob('login', second);
+  assert.equal((await bob('storage/feedback')).feedback.length, 1);
   await bob('storage/shared', { kind: 'announcements', items: [], version: 0 });
   await bob('storage/shared', { kind: 'announcements', items: [], version: 0 }, 409);
   console.log('MongoDB session, isolation, restart, revision and shared admin checks passed.');

@@ -50,3 +50,11 @@ for (const [role, routes] of Object.entries(screens)) {
     });
   }
 }
+
+test('the session gate blocks the application before the server confirms session mode', async () => {
+  const { default: Gate } = await import('../Components/DataAccess/SessionGate.jsx');
+  const pending = createElement(Gate, null, createElement('main', null, 'private-data'));
+  const html = renderToStaticMarkup(createElement(Api, null, createElement(Translation, null, pending)));
+  assert.doesNotMatch(html, /private-data/);
+  assert.match(html, /role="status"/);
+});
