@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+coverage/
+*.log
+__pycache__/
+*.pyc
+
+# Machine-local MongoDB binaries, data, test databases and npm cache
+.local/
+dist/
+*.tmp

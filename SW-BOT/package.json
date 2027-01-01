@@ -1,0 +1,21 @@
+{
+  "name": "sw-bot",
+  "private": true,
+  "scripts": {
+    "start": "node --use-env-proxy --use-system-ca --env-file-if-exists=.env backend/server.mjs",
+    "dev": "vite --host 127.0.0.1",
+    "build:css": "tailwindcss -i styles/tailwind.css -o styles/swbot.css --content './index.html,./js/**/*.js,./Components/**/*.jsx' --minify",
+    "build": "npm run build:css && vite build --configLoader native",
+    "test": "node --test",
+    "test:gemini": "node --use-env-proxy --use-system-ca --env-file-if-exists=.env scripts/gemini-diagnostic.mjs"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.19",
+    "vite": "6.4.1"
+  },
+  "dependencies": {
+    "mongodb": "7.10.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

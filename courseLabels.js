@@ -1,0 +1,45 @@
+const labels = {
+  add: ['יצירת קורס', 'Create course', 'إضافة مساق'],
+  edit: ['עריכת קורס', 'Edit course', 'تحرير مساق'],
+  remove: ['מחיקת קורס', 'Delete course', 'حذف مساق'],
+  preview: ['בדיקת שינויים', 'Review changes', 'مراجعة التغييرات'],
+  field: ['שדה', 'Field', 'الحقل'],
+  before: ['לפני', 'Before', 'قبل'],
+  after: ['אחרי', 'After', 'بعد'],
+  save: ['אישור ושמירה', 'Confirm and save', 'تأكيد وحفظ'],
+  cancel: ['ביטול', 'Cancel', 'إلغاء'],
+  code: ['קוד קורס', 'Course code', 'رمز المساق'],
+  name: ['שם הקורס', 'Course name', 'اسم المساق'],
+  scope: ['מחלקה ושנתון', 'Program and year', 'القسم والسنة'],
+  lecturers: ['מרצים', 'Lecturers', 'محاضرون'],
+  sections: ['קבוצות ושעות', 'Groups and hours', 'المجموعات والساعات'],
+  addGroup: ['הוספת קבוצה', 'Add group', 'إضافة مجموعة'],
+  addTime: ['הוספת מפגש', 'Add meeting', 'إضافة لقاء'],
+  drop: ['הסרה', 'Remove', 'إزالة'],
+  group: ['קבוצה', 'Group', 'مجموعة'],
+  part: ['תת־קבוצה', 'Part', 'مجموعة فرعية'],
+  term: ['תקופה', 'Term', 'الفصل'],
+  day: ['יום', 'Day', 'اليوم'],
+  start: ['התחלה', 'Start', 'البداية'],
+  end: ['סיום', 'End', 'النهاية'],
+  tip: ['הפרידו שמות מרצים וקודי קורסים בפסיקים. שדה ריק בתנאי קדם משמעו מידע חסר. הזינו מקף אם אין דרישות.',
+    'Separate names and codes with commas. Blank requirements mean unknown. Enter a dash for none.',
+    'افصلوا الأسماء والرموز بفواصل. الحقل الفارغ يعني أن المتطلبات غير معروفة. اكتبوا شرطة عند عدم وجود متطلبات.'],
+  invalid: ['בדקו קודים, קבוצות ייחודיות ושעות תקינות בשנת ההוראה.', 'Check codes, unique groups and times for the teaching year.', 'تحققوا من الرموز والمجموعات والأوقات والسنة.'],
+  conflict: ['הקטלוג השתנה. סגרו ופתחו שוב את הקורס.', 'Catalog changed. Close and reopen the course.', 'تغير الدليل. أغلقوا المساق وافتحوه مجدداً.'],
+  forbidden: ['נדרשת כניסת מנהל.', 'Sign in as administrator.', 'يلزم تسجيل دخول المسؤول.'],
+  unavailable: ['לעריכה נדרש חיבור מנהל לשרת עם MongoDB.', 'Editing requires an administrator session with MongoDB.', 'يلزم اتصال المسؤول بخادم MongoDB للتعديل.'],
+  unchanged: ['לא הוכנסו שינויים', 'No changes', 'لا توجد تغييرات'],
+  saved: ['הקטלוג עודכן', 'Catalog updated', 'تم تحديث الدليل'],
+  notice: ['השינוי יישמר במערכת המקומית בלבד. רשומה בעריכה ידנית לא תשמש את הצ׳אט כמקור רשמי.',
+    'Local changes only. Manually edited records are excluded from official chat evidence.',
+    'التغييرات محلية فقط. لن تُستخدم السجلات المعدلة يدوياً كمصدر رسمي للمحادثة.'],
+};
+
+export function label(key) {
+  const { t, lang } = SWBOT.i18n;
+  const path = { elective: 'courses.type', semester: 'academic.semesterLabel', credits: 'academic.creditsLabel',
+    description: 'catalogAdmin.description', requirementsText: 'courses.requirementsText',
+    prerequisites: 'courses.prerequisites', corequisites: 'courses.corequisites' };
+  return labels[key]?.[{ he: 0, en: 1, ar: 2 }[lang()]] ?? t(path[key] ?? 'academic.' + key);
+}
